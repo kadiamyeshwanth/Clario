@@ -22,9 +22,9 @@ const User = require('../models/User');
 const protect = require('../middleware/protect');
 const { validate } = require('../middleware/validate');
 const { splitGroupSchema, splitMemberSchema, splitExpenseSchema, settlementSchema } = require('../schemas/validation');
-const { computeShares, balances, simplify } = require('../services/splits');
+const { balances, simplify } = require('../services/splits');
 const ledger = require('../services/ledger');
-const { notify } = require('../services/notify');
+const { tellOthers, loadGroup, addGroupExpense, onGroupExpenseDeleted } = require('../services/groupExpenses');
 const { formatMoney } = require('../utils/currencies');
 const { HttpError } = require('../lib/http');
 
@@ -32,32 +32,20 @@ router.use(protect);
 
 const code = () => crypto.randomBytes(5).toString('base64url').replace(/[-_]/g, 'x').slice(0, 7).toUpperCase();
 
-const loadGroup = async (id, userId) => {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid group id.');
-  const group = await SplitGroup.findById(id);
-  if (!group) throw new HttpError(404, 'Group not found.');
-  const me = group.members.find((m) => m.userId && String(m.userId) === String(userId));
-  if (!me) throw new HttpError(404, 'Group not found.');
-  return { group, me };
-};
-
 const memberIds = (group) => new Set(group.members.map((m) => String(m._id)));
-
-/** Notify the other registered members of something that changed their balance. */
-const tellOthers = async (group, actorUserId, title, body) => {
-  const others = group.members.filter((m) => m.userId && String(m.userId) !== String(actorUserId));
-  await Promise.all(others.map((m) => notify(m.userId, { title, body, type: 'info', link: `/splits/${group._id}`, kind: 'split' })));
-};
 
 router.get('/groups', async (req, res) => {
   const groups = await SplitGroup.find({ 'members.userId': req.user.id }).sort({ archived: 1, updatedAt: -1 }).lean();
   const ids = groups.map((g) => g._id);
-  const expenses = await SplitExpense.find({ groupId: { $in: ids } }).select('groupId amount paidByMemberId shares').lean();
+  const expenses = await SplitExpense.find({ groupId: { $in: ids } }).select('groupId amount paidByMemberId shares createdBy createdAt').lean();
   const byGroup = new Map();
+  // When I last added something to each group — "Split this" suggests that group first.
+  const lastUsed = new Map();
   for (const e of expenses) {
     const k = String(e.groupId);
     if (!byGroup.has(k)) byGroup.set(k, []);
     byGroup.get(k).push(e);
+    if (String(e.createdBy) === req.user.id && (!lastUsed.has(k) || e.createdAt > lastUsed.get(k))) lastUsed.set(k, e.createdAt);
   }
   res.json(groups.map((g) => {
     const me = g.members.find((m) => m.userId && String(m.userId) === req.user.id);
@@ -65,7 +53,8 @@ router.get('/groups', async (req, res) => {
     const mine = bal.find((b) => b.memberId === String(me._id));
     return {
       id: g._id, name: g.name, currency: g.currency, archived: g.archived, inviteCode: g.inviteCode,
-      memberCount: g.members.length, myBalance: mine ? mine.net : 0, updatedAt: g.updatedAt,
+      memberCount: g.members.length, guestCount: g.members.filter((m) => !m.userId).length,
+      myBalance: mine ? mine.net : 0, updatedAt: g.updatedAt, lastUsedAt: lastUsed.get(String(g._id)) || null,
     };
   }));
 });
@@ -159,19 +148,9 @@ router.delete('/groups/:id/members/:mid', async (req, res) => {
 router.post('/groups/:id/expenses', validate(splitExpenseSchema), async (req, res) => {
   const { group, me } = await loadGroup(req.params.id, req.user.id);
   if (group.archived) throw new HttpError(400, 'This group is archived.');
-  const ids = memberIds(group);
   const b = req.body;
-  if (!ids.has(String(b.paidByMemberId))) throw new HttpError(400, 'The payer is not in this group.');
-  for (const p of b.participants) {
-    if (!ids.has(String(typeof p === 'object' ? p.memberId : p))) throw new HttpError(400, 'Everyone in the split must be in the group.');
-  }
-  const shares = computeShares(b.amount, b.splitMethod, b.participants);
-  const expense = await SplitExpense.create({
-    groupId: group._id, kind: 'expense', description: b.description, amount: b.amount,
-    paidByMemberId: b.paidByMemberId, splitMethod: b.splitMethod, shares, category: b.category,
-    date: b.date ? new Date(Date.parse(b.date)) : new Date(), createdBy: req.user.id,
-  });
-  await SplitGroup.updateOne({ _id: group._id }, { $currentDate: { updatedAt: true } });
+  const expense = await addGroupExpense(group, req.user.id, b);
+  const shares = expense.shares;
 
   // Optionally record my own share as a personal expense, so my budgets see it.
   let personal = null;
@@ -184,10 +163,6 @@ router.post('/groups/:id/expenses', validate(splitExpenseSchema), async (req, re
     }, { source: 'split' });
     personal = transaction._id;
   }
-
-  const payer = group.members.id(b.paidByMemberId);
-  await tellOthers(group, req.user.id, `New expense in ${group.name}`,
-    `${payer?.name || 'Someone'} paid ${formatMoney(b.amount, group.currency)} for “${b.description}”.`);
   res.status(201).json({ ...expense.toObject(), id: expense._id, personalTransactionId: personal });
 });
 
@@ -200,6 +175,8 @@ router.delete('/groups/:id/expenses/:eid', async (req, res) => {
     throw new HttpError(403, 'Only the person who added it or the group owner can delete this.');
   }
   await e.deleteOne();
+  // Split from someone's transaction: their spending goes back to the full amount.
+  await onGroupExpenseDeleted(e);
   res.json({ message: 'Deleted.' });
 });
 

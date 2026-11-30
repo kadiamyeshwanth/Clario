@@ -42,6 +42,22 @@ const transactionSchema = new Schema({
     // Idempotency key from offline-capable clients: a retried request with the
     // same key returns the original row instead of creating a duplicate.
     clientId:    { type: String, default: undefined, maxlength: 64 },
+
+    // ── Split with a group ("Split this") ─────────────────────────────────────
+    // Set when this payment was shared with a group. `amount` then holds only
+    // MY share, so every spending total counts it once; the full bank amount and
+    // the group expense it became live here. Figures are in the group's
+    // currency, which is the currency the payment was made in.
+    split: {
+      type: new Schema({
+        groupId:   { type: Schema.Types.ObjectId, ref: 'SplitGroup', required: true },
+        expenseId: { type: Schema.Types.ObjectId, ref: 'SplitExpense', required: true },
+        currency:  { type: String, required: true, uppercase: true },
+        fullAmount:{ type: Number, required: true },
+        share:     { type: Number, required: true },
+      }, { _id: false }),
+      default: null,
+    },
 }, {
     timestamps: true,
 });

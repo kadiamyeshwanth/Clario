@@ -80,6 +80,7 @@ function Navigator() {
           <Stack.Screen name="wallets" options={{ headerShown: true, title: 'Accounts' }} />
           <Stack.Screen name="splits/index" options={{ headerShown: true, title: 'Split expenses' }} />
           <Stack.Screen name="splits/[id]" options={{ headerShown: true, title: 'Group' }} />
+          <Stack.Screen name="split-this" options={{ headerShown: true, title: 'Split this' }} />
           <Stack.Screen name="challenges" options={{ headerShown: true, title: 'Challenges' }} />
           <Stack.Screen name="subscriptions" options={{ headerShown: true, title: 'Subscriptions' }} />
           <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications' }} />

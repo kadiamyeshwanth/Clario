@@ -30,6 +30,7 @@ import {
   ArrowsClockwise as RefreshCw,
   FileText as FileText,
   ChatText as MessageSquare,
+  UsersThree as UsersThree,
 } from '@phosphor-icons/react';
 import { fetchTransactionsPaged, addTransaction, updateTransaction, deleteTransaction } from '../api/transactions';
 import { fetchWallets } from '../api/wallets';
@@ -41,6 +42,8 @@ import PageHeader from '../components/ui/PageHeader';
 import CSVImportModal from '../components/ui/CSVImportModal';
 import ReceiptScannerModal from '../components/ui/ReceiptScannerModal';
 import SMSImportModal from '../components/ui/SMSImportModal';
+import SplitThisPanel from '../components/ui/SplitThisPanel';
+import { canSplit } from '../api/splits';
 import client from '../api/client';
 import { cs, nl } from '@/lib/money';
 
@@ -109,6 +112,7 @@ const TransactionsPage = () => {
   const [showCSV, setShowCSV]        = useState(false);
   const [showScanner, setShowScanner]= useState(false);
   const [showSMS, setShowSMS]        = useState(false);
+  const [splitting, setSplitting]    = useState(null);         // transaction open in "Split this"
   const [suggesting, setSuggesting]  = useState(false);        // category suggest loading
   const [filters, setFilters]        = useState({ type: 'all', category: 'all', search: '', dateFrom: '', dateTo: '' });
   const [sort, setSort]              = useState({ field: 'date', dir: 'desc' });
@@ -145,7 +149,7 @@ const TransactionsPage = () => {
   };
 
   const addMut    = useMutation({ mutationFn: addTransaction,    onSuccess: () => { invalidate(); toast.success('Transaction added'); reset(); }, onError: e => toast.error(e.response?.data?.error || 'Failed to add') });
-  const updateMut = useMutation({ mutationFn: updateTransaction, onSuccess: () => { invalidate(); toast.success('Updated'); reset(); },           onError: () => toast.error('Failed to update') });
+  const updateMut = useMutation({ mutationFn: updateTransaction, onSuccess: () => { invalidate(); toast.success('Updated'); reset(); },           onError: e => toast.error(e.response?.data?.error || 'Failed to update') });
   const deleteMut = useMutation({ mutationFn: deleteTransaction, onSuccess: () => { invalidate(); toast.success('Deleted'); },                    onError: () => toast.error('Failed to delete') });
 
   // Accounts for the "paid from" picker; the default account is preselected.
@@ -175,7 +179,11 @@ const TransactionsPage = () => {
       tags:        (t.tags || []).join(', '),
       isRecurring: !!t.isRecurring,
       frequency:   t.frequency || 'monthly',
+      // Split with a group: the bank amount is the group's expense, so it is
+      // read-only here (unsplit first to change it).
+      splitLocked: !!t.split,
     });
+    setSplitting(null);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -184,7 +192,7 @@ const TransactionsPage = () => {
     e.preventDefault();
     if (!form.amount || parseFloat(form.amount) <= 0) { toast.error('Enter a valid amount'); return; }
     const tagsArr = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
-    const { currency, walletId, ...rest } = form;
+    const { currency, walletId, splitLocked: _splitLocked, ...rest } = form;
     const payload = {
       ...rest,
       amount: parseFloat(form.amount),
@@ -277,7 +285,7 @@ const TransactionsPage = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: '12px', marginBottom: '12px' }}>
                   <div>
                     <label className="n-label">Type</label>
-                    <select className="n-select" style={{ height: '34px' }} value={form.type}
+                    <select className="n-select" style={{ height: '34px' }} value={form.type} disabled={!!form.splitLocked}
                       onChange={e => setForm({ ...form, type: e.target.value, category: (e.target.value === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES)[0] })}>
                       <option value="income">Income</option>
                       <option value="expense">Expense</option>
@@ -293,7 +301,8 @@ const TransactionsPage = () => {
                   <div>
                     <label className="n-label">Amount ({form.currency || cs()})</label>
                     <input className="n-input" style={{ height: '34px' }} type="number"
-                      min="0.01" step="0.01" placeholder="0.00"
+                      min="0.01" step="0.01" placeholder="0.00" disabled={!!form.splitLocked}
+                      title={form.splitLocked ? 'Your share of a split payment — unsplit it to change the amount' : undefined}
                       value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} required />
                   </div>
                   <div>
@@ -315,7 +324,7 @@ const TransactionsPage = () => {
                   </div>
                   <div>
                     <label className="n-label">Currency</label>
-                    <select className="n-input" style={{ height: '34px' }} value={form.currency || currencyCode()}
+                    <select className="n-input" style={{ height: '34px' }} value={form.currency || currencyCode()} disabled={!!form.splitLocked}
                       onChange={e => setForm({ ...form, currency: e.target.value === currencyCode() ? '' : e.target.value })}>
                       {CURRENCY_CODES.map(c => <option key={c} value={c}>{c}{c === currencyCode() ? ' (your currency)' : ''}</option>)}
                     </select>
@@ -398,6 +407,17 @@ const TransactionsPage = () => {
                 </div>
               </form>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Split this ───────────────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {splitting && (
+          <motion.div key={splitting.id || splitting._id}
+            initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }} style={{ overflow: 'hidden' }}>
+            <SplitThisPanel transaction={splitting} onClose={() => setSplitting(null)} onChanged={() => setSplitting(null)} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -568,11 +588,29 @@ const TransactionsPage = () => {
                       textAlign: 'right',
                     }}>
                       {t.type === 'income' ? '+' : '−'}{cs()}{t.amount.toLocaleString(nl())}{t.originalCurrency && <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-3)', fontWeight: 400 }}>{moneyIn(t.originalAmount, t.originalCurrency)}</span>}
+                      {t.split && (
+                        <div style={{ marginTop: '3px' }}>
+                          <button type="button" onClick={() => { setShowForm(false); setSplitting(t); }}
+                            title={`Your share of ${moneyIn(t.split.fullAmount, t.split.currency)} split with a group`}
+                            className="n-tag n-tag-gray" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', padding: '1px 5px', fontWeight: 400, cursor: 'pointer', border: 'none' }}>
+                            <UsersThree size={10} /> split of {moneyIn(t.split.fullAmount, t.split.currency)}
+                          </button>
+                        </div>
+                      )}
                     </td>
 
                     {/* Actions */}
                     <td>
                       <div style={{ display: 'flex', gap: '2px', justifyContent: 'flex-end' }}>
+                        {canSplit(t) && (
+                          <motion.button whileHover={{ backgroundColor: 'var(--bg-hover)' }}
+                            onClick={() => { setShowForm(false); setSplitting(t); }}
+                            className="n-btn n-btn-ghost n-btn-sm"
+                            style={{ color: 'var(--text-3)', padding: '4px 7px' }}
+                            title="Split this with a group" aria-label="Split this with a group">
+                            <UsersThree size={12} />
+                          </motion.button>
+                        )}
                         <motion.button whileHover={{ backgroundColor: 'var(--bg-hover)' }}
                           onClick={() => handleEdit(t)}
                           className="n-btn n-btn-ghost n-btn-sm"
@@ -582,7 +620,7 @@ const TransactionsPage = () => {
                         </motion.button>
                         <motion.button
                           whileHover={{ backgroundColor: 'var(--red-bg)', color: 'var(--red)' }}
-                          onClick={() => { if (window.confirm('Delete this transaction?')) deleteMut.mutate(t.id || t._id); }}
+                          onClick={() => { if (window.confirm(t.split ? 'Delete this transaction? It is split with a group, so it will be removed from the group too.' : 'Delete this transaction?')) deleteMut.mutate(t.id || t._id); }}
                           className="n-btn n-btn-ghost n-btn-sm"
                           style={{ color: 'var(--text-3)', padding: '4px 7px' }}
                           disabled={deleteMut.isPending}

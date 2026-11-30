@@ -61,11 +61,12 @@ export default function Activity() {
           renderItem={({ item: tx }) => (
             <Row
               title={tx.merchant || tx.description || tx.category}
-              subtitle={`${tx.category} · ${new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}${tx.source === 'sms_webhook' ? ' · SMS' : ''}`}
+              subtitle={`${tx.category} · ${new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}${tx.source === 'sms_webhook' ? ' · SMS' : ''}${tx.split ? ' · Split' : ''}`}
               right={
                 <View style={{ alignItems: 'flex-end' }}>
                   <Money value={tx.amount} type={tx.type} />
                   {!!tx.originalCurrency && <Text variant="small">{money(tx.originalAmount, { code: tx.originalCurrency })}</Text>}
+                  {!!tx.split && <Text variant="small">your share of {money(tx.split.fullAmount, { code: tx.split.currency })}</Text>}
                 </View>
               }
               onPress={() => router.push({ pathname: '/transaction', params: { id: tx._id } })}

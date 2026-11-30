@@ -7,8 +7,9 @@ const mongoose = require('mongoose');
 const Transaction = require('../models/Transaction');
 const protect = require('../middleware/protect');
 const { validate } = require('../middleware/validate');
-const { transactionSchema, transactionUpdateSchema } = require('../schemas/validation');
+const { transactionSchema, transactionUpdateSchema, splitTransactionSchema } = require('../schemas/validation');
 const ledger = require('../services/ledger');
+const { splitTransaction, unsplitTransaction, describeSplit, cannotSplit } = require('../services/groupExpenses');
 const { escapeRegex, HttpError } = require('../lib/http');
 
 router.use(protect);
@@ -139,12 +140,27 @@ router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid transaction id.');
   const transaction = await Transaction.findOne({ _id: req.params.id, userId: req.user.id });
   if (!transaction) throw new HttpError(404, 'Transaction not found.');
-  res.json(transaction);
+  // For "Split this": who it's shared with, or why it can't be split.
+  const splitInfo = await describeSplit(transaction);
+  res.json({ ...transaction.toObject(), splitInfo, splittable: !transaction.split && !cannotSplit(transaction) });
+});
+
+// POST /api/transactions/:id/split — share this payment with a group ("Split this").
+router.post('/:id/split', validate(splitTransactionSchema), async (req, res) => {
+  const base = await ledger.baseCurrencyOf(req.user.id);
+  const { transaction } = await splitTransaction(req.user, req.params.id, req.body, { base });
+  res.status(201).json({ message: 'Split added to the group.', transaction, splitInfo: await describeSplit(transaction) });
+});
+
+// DELETE /api/transactions/:id/split — take it out of the group; my spending goes back to the full amount.
+router.delete('/:id/split', async (req, res) => {
+  const transaction = await unsplitTransaction(req.user, req.params.id);
+  res.json({ message: 'Removed from the group.', transaction });
 });
 
 router.delete('/:id', async (req, res) => {
-  await ledger.deleteTransaction(req.user, req.params.id);
-  res.json({ message: 'Transaction deleted.' });
+  const txn = await ledger.deleteTransaction(req.user, req.params.id);
+  res.json({ message: txn.split ? 'Transaction deleted, and removed from the group.' : 'Transaction deleted.' });
 });
 
 const update = async (req, res) => {

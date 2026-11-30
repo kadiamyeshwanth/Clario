@@ -69,9 +69,11 @@ const importSms = async (user, { text, sender = '', receivedAt }) => {
     userId: user._id, type: parsed.type, source: 'sms_webhook',
     smsSender: { $ne: from },
     date: { $gte: new Date(date.getTime() - 20 * 60e3), $lte: new Date(date.getTime() + 20 * 60e3) },
+    // A payment that was since split shows only my share; match its full bank amount too.
     $or: [
       { amount: parsed.amount, originalCurrency: null },
       { originalAmount: parsed.amount, originalCurrency: 'INR' },
+      { 'split.fullAmount': parsed.amount, 'split.currency': 'INR' },
     ],
   }).select('_id smsRaw').lean();
   const myBalance = balanceOf(smsText);

@@ -20,6 +20,7 @@ const { convert } = require('./fx');
 const { notify } = require('./notify');
 const { HttpError } = require('../lib/http');
 const { formatMoney } = require('../utils/currencies');
+const groupExpenses = require('./groupExpenses');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -36,14 +37,18 @@ const resolveAmount = async ({ amount, currency }, base) => {
   return { amount: c.amount, originalAmount: round2(amount), originalCurrency: cur, fxRate: c.rate };
 };
 
-/** How much this row moves its wallet, in the wallet's currency. */
+/**
+ * How much this row moves its wallet, in the wallet's currency. A split
+ * payment still moved the full amount, even though only my share is spending.
+ */
 const walletEffect = async (txn, wallet, base) => {
   const sign = txn.type === 'income' ? 1 : -1;
   const walletCur = (wallet.currency || base).toUpperCase();
+  const full = groupExpenses.unsplitFigures(txn);
   let value;
-  if (txn.originalCurrency && txn.originalCurrency === walletCur) value = txn.originalAmount;
-  else if (walletCur === base) value = txn.amount;
-  else value = (await convert(txn.amount, base, walletCur)).amount;
+  if (txn.originalCurrency && txn.originalCurrency === walletCur) value = full.originalAmount;
+  else if (walletCur === base) value = full.amount;
+  else value = (await convert(full.amount, base, walletCur)).amount;
   return round2(sign * value);
 };
 
@@ -136,6 +141,23 @@ const updateTransaction = async (user, id, input) => {
   if (!txn) throw new HttpError(404, 'Transaction not found.');
   const base = await baseCurrencyOf(userId);
 
+  // A split payment's amount is the bank's figure and the group's expense; it
+  // can only change by unsplitting first. Re-sending the same figures is fine.
+  if (txn.split) {
+    const spendCurrency = txn.originalCurrency || base;
+    const shown = txn.originalCurrency ? txn.originalAmount : txn.amount;
+    const changes = [];
+    if (input.amount !== undefined && Math.abs(Number(input.amount) - shown) > 0.005 && Math.abs(Number(input.amount) - txn.split.fullAmount) > 0.005) changes.push('amount');
+    if (input.currency !== undefined && input.currency.toUpperCase() !== spendCurrency) changes.push('currency');
+    if (input.type !== undefined && input.type !== txn.type) changes.push('type');
+    if (input.isRecurring) changes.push('recurring');
+    if (changes.length) {
+      throw new HttpError(409, `This payment is split in a group, so its ${changes.join(' and ')} can’t change. Unsplit it first.`);
+    }
+    delete input.amount;
+    delete input.currency;
+  }
+
   const oldWalletId = txn.walletId;
   const oldEffect = txn.walletAmount || 0;
 
@@ -169,11 +191,13 @@ const updateTransaction = async (user, id, input) => {
   return txn;
 };
 
+/** Deletes a transaction. If it was split, its group expense goes too (and the group is told). */
 const deleteTransaction = async (user, id) => {
   const userId = user.id || user._id;
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid transaction id.');
   const txn = await Transaction.findOneAndDelete({ _id: id, userId });
   if (!txn) throw new HttpError(404, 'Transaction not found.');
+  if (txn.split) await groupExpenses.removeLinkedExpense(txn, String(userId), 'deleted');
   if (txn.walletId && txn.walletAmount) await applyWallet(txn.walletId, -txn.walletAmount);
   return txn;
 };

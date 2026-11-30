@@ -229,6 +229,14 @@ const splitExpenseSchema = z.object({
   addToMyExpenses: z.boolean().optional().default(false),
 });
 
+// "Split this" on one of my transactions. No participants = everyone, equally.
+const splitTransactionSchema = z.object({
+  groupId:      objectId,
+  splitMethod:  z.enum(['equal', 'exact', 'percent', 'shares']).default('equal'),
+  participants: z.array(z.union([objectId, z.object({ memberId: objectId, value: z.preprocess(toNumber, z.number().min(0)) })])).optional(),
+  description:  z.string().trim().max(120).optional(),
+});
+
 const settlementSchema = z.object({
   fromMemberId: objectId,
   toMemberId:   objectId,
@@ -289,5 +297,6 @@ module.exports = {
   splitGroupSchema,
   splitMemberSchema,
   splitExpenseSchema,
+  splitTransactionSchema,
   settlementSchema,
 };

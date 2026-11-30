@@ -23,8 +23,13 @@ const splitExpenseSchema = new mongoose.Schema({
   category:       { type: String, trim: true, default: 'Other' },
   date:           { type: Date, required: true, default: Date.now },
   createdBy:      { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // "Split this": the payer's own transaction this expense came from (an SMS
+  // import, say). The payer's spending then counts only their share.
+  sourceTransactionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Transaction', default: null },
 }, { timestamps: true });
 
 splitExpenseSchema.index({ groupId: 1, date: -1 });
+// One transaction can be split once.
+splitExpenseSchema.index({ sourceTransactionId: 1 }, { unique: true, partialFilterExpression: { sourceTransactionId: { $type: 'objectId' } } });
 
 module.exports = mongoose.model('SplitExpense', splitExpenseSchema);
