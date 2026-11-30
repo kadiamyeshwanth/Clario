@@ -2,7 +2,7 @@
 
 <h1>💸 Clario</h1>
 
-<p><strong>A full-stack, production-grade personal finance platform — AI chat, SMS auto-import, investment portfolio, family finance, mood tracking, spending challenges, and a beautiful Notion-inspired UI. Built for India. Works everywhere.</strong></p>
+<p><strong>A full-stack personal finance platform — web app, Android/iOS app and one API. AI chat, SMS auto-import, multi-currency accounts, split expenses, investment portfolio, family finance, mood tracking and spending challenges. Built for India. Works everywhere.</strong></p>
 
 <p>
   <a href="https://personal-finance-tracker-jet-delta.vercel.app" target="_blank">
@@ -18,12 +18,11 @@
 
 <br/>
 
-<img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" />
-<img src="https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=node.js&logoColor=white" />
-<img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white" />
-<img src="https://img.shields.io/badge/Android-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" />
+<img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" />
+<img src="https://img.shields.io/badge/Node.js-Express%205-339933?style=flat-square&logo=node.js&logoColor=white" />
+<img src="https://img.shields.io/badge/MongoDB-Mongoose%208-47A248?style=flat-square&logo=mongodb&logoColor=white" />
+<img src="https://img.shields.io/badge/Mobile-Expo%20%C2%B7%20React%20Native-000020?style=flat-square&logo=expo&logoColor=white" />
 <img src="https://img.shields.io/badge/AI-No%20API%20Key%20Needed-FF6B35?style=flat-square" />
-<img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" />
 
 </div>
 
@@ -31,9 +30,11 @@
 
 ## 🧭 Overview
 
-Clario is a **fully-featured, production-ready finance management platform** designed for the Indian market. It goes far beyond a simple transaction logger — it is an intelligent financial companion that reads your bank SMS messages, learns your spending personality, coaches you through challenges, lets you journal your financial mindset, and delivers Spotify-Wrapped-style monthly reviews.
+Clario is a **fully-featured finance management platform** designed for the Indian market. It goes far beyond a simple transaction logger — it is an intelligent financial companion that reads your bank SMS messages, learns your spending personality, coaches you through challenges, lets you journal your financial mindset, and delivers Spotify-Wrapped-style monthly reviews.
 
-Everything runs **without any paid AI API** — all intelligence is local, rule-based, and fast.
+It has three parts that share one account: a **React web app** (`finance-tracker/`), an **Express + MongoDB API** (`finance-tracker-backend/`), and an **Expo / React Native app for Android and iOS** (`mobile/`) with SMS auto-import built in on Android.
+
+All the "AI" — the Mira chat assistant, roasts, insights and categorisation — is **local and rule-based**: no paid AI API and no API key. (Live exchange rates use a free, keyless FX provider by default, and phone push notifications go through Expo's push service.)
 
 ---
 
@@ -46,7 +47,8 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 - [Getting Started](#-getting-started)
 - [Project Structure](#-project-structure)
 - [API Reference](#-api-reference)
-- [Android App](#-android-sms-companion-app)
+- [Mobile App & SMS Import](#-mobile-app--sms-auto-import)
+- [Testing](#-testing)
 - [Deployment](#-deployment)
   - [Environment Variables](#environment-variables)
   - [Google OAuth Setup](#-google-oauth-setup)
@@ -60,6 +62,7 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
   - [6 · Motion](#6--motion)
   - [7 · How the design answers the problem](#7--how-the-design-answers-the-problem)
   - [8 · Timeline](#8--timeline--1-week)
+- [Known Limitations](#-known-limitations)
 - [Contributing](#-contributing)
 - [License](#-license)
 - [Credits & Contributions](#-credits--contributions)
@@ -80,7 +83,7 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 | 🔥 **AI Roast Mode** | Brutally honest (and funny) spending commentary based on real data |
 | 📈 **Investment Portfolio** | Track stocks, mutual funds, FDs, crypto — with P&L and allocation charts |
 | 👨‍👩‍👧 **Family Finance** | Shared group dashboard with invite codes and combined spending view |
-| 📱 **SMS Auto-Import** | Native Android companion app auto-imports every UPI/bank SMS in real time |
+| 📱 **SMS Auto-Import** | The Clario Android app (or the standalone Kotlin forwarder) auto-imports every UPI/bank SMS in real time |
 | 📄 **Bank CSV Import** | Bulk import from HDFC, ICICI, SBI, Axis CSV statements with auto-mapping |
 | 📓 **Financial Journal** | Daily journaling linked to actual day's transactions and mood |
 | 😊 **Mood Tracker** | Log emotional state daily and discover your mood-spending correlations |
@@ -124,14 +127,22 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 
 ### 📱 SMS Auto-Import
 
-- **Android Companion App** (native Kotlin) — runs silently in the background as a foreground service
-- **UPI & Bank SMS Parsing** — Supports HDFC, SBI, ICICI, Axis, Kotak, Paytm, PhonePe, Google Pay, and 20+ other Indian bank sender IDs
-- **Intelligent Parsing** — Extracts amount (₹), transaction type (credit/debit), date, and merchant/payee from raw SMS text
-- **Webhook-based Architecture** — Token-authenticated private URL per user; no app login required on phone
-- **Duplicate Prevention** — Server-side dedup by amount + type + date ± 1 day before inserting
+- **Built into the Clario Android app** (`mobile/`) — a native SMS module listens for bank messages even with the app closed, queues them offline, and can import the last 30 days. On iPhone, where SMS access is blocked for all apps, a one-time Shortcuts automation forwards bank messages instead
+- **Standalone forwarder** — the original Kotlin forwarder app (`sms-tracker-android/`) still works with the same webhook
+- **UPI & Bank SMS Parsing** — Supports HDFC, SBI, ICICI, Axis, Kotak, Canara, Paytm, PhonePe, Google Pay and other Indian banks, including modern DLT sender IDs (`JX-SBIUPI`, `VM-HDFCBK-S`…)
+- **Intelligent Parsing** — Extracts amount, transaction type (credit/debit), time and merchant/payee from raw SMS text; ignores OTPs, collect requests, mandate reminders, bill-due notices, failed payments and offers, and never mistakes the available balance for the amount
+- **Webhook-based Architecture** — Token-authenticated private URL per user; no app login required on the standalone forwarder
+- **Duplicate Prevention** — Each SMS is fingerprinted, and a payment texted by both the bank and the UPI app is recorded once
 - **Auto-Categorization** — Merchant name fed into the categorizer engine for instant labeling
 - **CSV Bank Import** — Upload your bank's CSV statement; supports DD/MM/YYYY, MM-DD-YYYY, YYYY-MM-DD formats; bulk insert up to 1,000 rows per import with partial-success support
-- **Receipt Scanner Modal** — Snap a receipt and parse amounts into a new transaction form
+- **Receipt Scanner Modal** — Snap a receipt and read it with in-browser OCR (Tesseract.js) into a new transaction form
+
+### 🌍 Accounts, Currencies & Splits (v3)
+
+- **Accounts that move** — A transaction can belong to an account and its balance updates on create/edit/delete; transfers between accounts don't count as income or spending
+- **22 currencies** — Each user has a base currency; foreign-currency expenses keep their original amount and are converted at a cached daily rate (with an offline fallback table)
+- **Split expenses** — Groups for trips, flats and dinners with equal / exact / percentage / shares splits, balances, "fewest payments" settle-up, invite codes and guest members
+- **Your data** — Full JSON export, CSV export, sign out everywhere / per device, and account deletion that removes every collection
 
 ### 👨‍👩‍👧 Family Finance
 
@@ -163,13 +174,14 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 
 ### 🔐 Security & Auth
 
-- **JWT Authentication** — Stateless register/login with configurable token expiry
-- **Google OAuth 2.0** — One-click sign-in via Passport.js (no password needed)
+- **JWT Sessions** — Short-lived access tokens plus rotating refresh tokens (a replayed refresh token revokes the session), with a device list and per-device sign-out
+- **Google OAuth 2.0** — One-click sign-in via Passport.js, exchanged for tokens through a one-time code (web and mobile)
 - **Forgot Password** — SHA-256 hashed email reset tokens with 1-hour expiry
 - **SMS Webhook Token** — Per-user cryptographically random token; regenerate on demand
-- **Rate Limiting** — `express-rate-limit` on all auth endpoints
-- **Helmet.js** — Full suite of production HTTP security headers
-- **bcrypt** — Password hashing with salted rounds
+- **Rate Limiting** — `express-rate-limit` on auth endpoints, the SMS webhook and the API as a whole
+- **Helmet.js** — Production HTTP security headers
+- **bcryptjs** — Salted password hashing
+- **Input validation** — Request bodies validated with Zod
 
 ### 📱 Accessibility & UX
 
@@ -186,23 +198,24 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 
 | Layer | Technology |
 |-------|-----------|
-| **Frontend** | React 18, Vite, React Router v6 |
-| **Animations** | Framer Motion |
-| **Charts** | Recharts |
-| **Data Fetching** | TanStack Query (React Query) |
-| **Styling** | Vanilla CSS with design tokens (Notion-inspired dark system) |
-| **Backend** | Node.js 18+, Express.js |
-| **Database** | MongoDB Atlas, Mongoose ODM |
-| **Authentication** | JWT, Passport.js, Google OAuth 2.0 |
-| **Email** | Nodemailer (Gmail SMTP / console fallback) |
-| **Cron Jobs** | node-cron — recurring transactions, streak updates, budget alerts |
-| **Security** | Helmet, express-rate-limit, bcrypt, SHA-256, crypto |
-| **File Parsing** | Custom CSV parser (multi-format Indian bank support) |
-| **SMS Parsing** | Custom regex engine — 20+ Indian bank sender IDs |
-| **Android App** | Kotlin, Android Foreground Service, BroadcastReceiver |
-| **Frontend Host** | Vercel (auto-deploy on push to `main`) |
-| **Backend Host** | Railway (always-on, no cold starts) |
-| **Database Host** | MongoDB Atlas M0 (free tier) |
+| **Frontend** | React 19, Vite 7, React Router 7 |
+| **Animations** | Framer Motion, Lenis, GSAP, ShaderGradient, cobe |
+| **Charts** | Recharts, Chart.js |
+| **Data Fetching** | TanStack Query (React Query), Axios |
+| **Styling** | CSS design tokens + Tailwind v4, HeroUI primitives |
+| **Mobile** | Expo SDK 58, React Native 0.88, Expo Router, Expo push notifications, native Kotlin SMS module |
+| **Backend** | Node.js 20+ (CI uses 22), Express 5 |
+| **Database** | MongoDB, Mongoose 8 |
+| **Authentication** | JWT access + rotating refresh tokens, Passport.js, Google OAuth 2.0 |
+| **Validation** | Zod |
+| **Email** | Brevo HTTP API or Nodemailer SMTP (in development, reset links are logged to the console if neither is set) |
+| **Cron Jobs** | node-cron — recurring transactions, streak updates, budget alerts (in-process) |
+| **Security** | Helmet, express-rate-limit, bcryptjs, SHA-256, crypto |
+| **File Parsing** | Custom CSV parser (multi-format Indian bank support), Tesseract.js OCR for receipts |
+| **SMS Parsing** | Custom regex engine for Indian bank and UPI messages |
+| **Standalone SMS forwarder** | Kotlin, Android Foreground Service, BroadcastReceiver |
+| **Testing** | `node:test`, Supertest, mongodb-memory-server; GitHub Actions CI |
+| **Hosting** | Web on Vercel, API on Render (`render.yaml`), database on MongoDB Atlas; Docker Compose for self-hosting |
 
 ---
 
@@ -211,20 +224,21 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        CLIENT LAYER                             │
-│  ┌──────────────────┐          ┌────────────────────────────┐   │
-│  │  React 18 + Vite │          │  Android Kotlin App        │   │
-│  │  (Vercel CDN)    │          │  (Background SMS Forwarder)│   │
-│  └────────┬─────────┘          └──────────────┬─────────────┘   │
-│           │ HTTPS REST API                    │ Webhook POST     │
-└───────────┼───────────────────────────────────┼─────────────────┘
-            │                                   │
-┌───────────▼───────────────────────────────────▼─────────────────┐
-│                    EXPRESS.JS API SERVER                        │
-│                      (Railway — Always On)                      │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌───────────────┐  │
+│  │  React 19 + Vite │  │  Expo app        │  │ Kotlin SMS    │  │
+│  │  web (Vercel)    │  │  Android + iOS   │  │ forwarder     │  │
+│  └────────┬─────────┘  └────────┬─────────┘  └───────┬───────┘  │
+│           │ HTTPS REST /api     │ HTTPS /api/v1      │ Webhook  │
+└───────────┼─────────────────────┼────────────────────┼──────────┘
+            │                     │                    │
+┌───────────▼─────────────────────▼────────────────────▼──────────┐
+│                    EXPRESS 5 API SERVER                         │
+│                (Render — long-running host)                     │
 │                                                                 │
 │  Auth ─── Transactions ─── AI ─── Insights ─── Wrapped         │
 │  SMS  ─── Import      ─── Family ─ Investments ─ Journal       │
 │  Mood ─── Streaks     ─── Notifications ─── Categories         │
+│  Wallets ─ Splits ─── Challenges ─── Meta (overview, FX)       │
 │                                                                 │
 │  ┌─────────────┐  ┌─────────────┐  ┌───────────────────────┐   │
 │  │  node-cron  │  │  Passport   │  │  Categorizer Engine   │   │
@@ -238,6 +252,7 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 │  Users · Transactions · Budgets · Goals · Wallets              │
 │  Subscriptions · Investments · Family · Categories             │
 │  JournalEntries · MoodLogs · Streaks · Notifications           │
+│  Sessions · Transfers · SplitGroups · Challenges · FxRates     │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -247,11 +262,11 @@ Everything runs **without any paid AI API** — all intelligence is local, rule-
 
 ### Prerequisites
 
-- **Node.js** v18+
-- **MongoDB** (local instance or MongoDB Atlas free tier)
+- **Node.js** v20+ (v22 recommended — it's what CI uses)
+- **MongoDB** 7/8 (local instance or a MongoDB Atlas URI)
 - **Git**
 - A **Google Cloud project** with OAuth 2.0 credentials *(optional, for Google sign-in)*
-- **Android Studio** *(optional, to build the SMS companion APK)*
+- **Expo / EAS tooling** or **Android Studio** *(optional, to build the mobile app or the standalone SMS forwarder)*
 
 ---
 
@@ -271,39 +286,23 @@ cd finance-tracker-backend
 npm install
 ```
 
-Create a `.env` file inside `finance-tracker-backend/`:
+Copy the example env file and set at least `MONGODB_URI` and `JWT_SECRET`:
 
-```env
-# ── Database ────────────────────────────────────────
-MONGODB_URI=mongodb://localhost:27017/money_tracker_db
+```bash
+cp .env.example .env
+```
 
-# ── Server ──────────────────────────────────────────
-PORT=5000
-CORS_ORIGIN=http://localhost:5173
+`.env.example` documents every variable (see [Environment Variables](#environment-variables)). A suitable `JWT_SECRET` can be generated with:
 
-# ── JWT ─────────────────────────────────────────────
-JWT_SECRET=change_this_to_a_long_random_string
-JWT_EXPIRES_IN=7d
-
-# ── URLs ────────────────────────────────────────────
-FRONTEND_URL=http://localhost:5173
-BACKEND_URL=http://localhost:5000
-
-# ── Google OAuth (optional) ─────────────────────────
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-
-# ── Email / Password Reset (optional) ───────────────
-# If not set, reset links are printed to the console
-EMAIL_USER=your_gmail@gmail.com
-EMAIL_PASS=your_gmail_app_password
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
 Start the backend:
 
 ```bash
-node server.js
-# Server running on http://localhost:5000
+npm run dev        # node --watch server.js  (or: npm start)
+# Health check: http://localhost:5000/api/v1/health
 ```
 
 ---
@@ -317,19 +316,45 @@ npm run dev
 # App available at http://localhost:5173
 ```
 
+The web app calls `VITE_API_URL`, which defaults to `http://localhost:5000/api`.
+
 ---
 
-### 4. Android SMS App (Optional)
+### 4. Mobile App (Optional)
 
-> Required only if you want automatic UPI/bank SMS import on your phone.
+```bash
+cd mobile
+npm install
+npx expo start        # press w for web, a for Android, i for iOS
+```
+
+By default the app talks to the **live** API (`extra.apiUrl` in `mobile/app.json`), so the phone and the website share one account. To use a local server, set `EXPO_PUBLIC_API_URL` — the Android emulator reaches your computer at `http://10.0.2.2:5000/api/v1`; a phone on USB can use `adb reverse tcp:5000 tcp:5000` and `http://localhost:5000/api/v1`.
+
+SMS auto-import needs a real Android build (`npx expo run:android` or `eas build -p android`) — Expo Go can't load the native SMS module.
+
+---
+
+### 5. Standalone SMS Forwarder (Optional)
+
+> The Clario Android app already imports SMS itself. The original Kotlin forwarder is still compatible if you prefer a separate app.
 
 1. Open **Android Studio** → Open project → select `sms-tracker-android/`
 2. Wait for Gradle sync (~2 min on first run)
 3. **Build → Build Bundle(s)/APK(s) → Build APK(s)**
-4. APK will be at `app/build/outputs/apk/release/app-release.apk`
-5. Transfer to your Android phone, enable "Install from unknown sources", and install
-6. Open the app → paste your **webhook URL** from `Settings → SMS Auto-Import` → tap **Activate**
-7. Every UPI/bank SMS now auto-imports into your dashboard within seconds 🎉
+4. Transfer the APK to your Android phone, enable "Install from unknown sources", and install
+5. Open the app → paste your **webhook URL** from `Settings → SMS Auto-Import` → tap **Activate**
+6. Every UPI/bank SMS now auto-imports into your dashboard within seconds 🎉
+
+---
+
+### Or: everything in Docker
+
+From the repo root (Mongo + API + web):
+
+```bash
+echo "JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")" > .env
+docker compose up --build     # web on :8080, API on :5000
+```
 
 ---
 
@@ -379,11 +404,19 @@ Clario/
 │           ├── LoginPage.jsx             # Login / Register / OAuth
 │           ├── RecurringPage.jsx         # Recurring transaction manager
 │           ├── SubscriptionsPage.jsx     # Subscription tracker
-│           └── WalletsPage.jsx           # Multi-account wallet manager
+│           ├── WalletsPage.jsx           # Accounts, balances & transfers
+│           ├── SplitsPage.jsx            # Split-expense groups
+│           ├── PrelandingPage.jsx        # Marketing landing page
+│           └── …                         # Help, reset password, OAuth callback, 404
 │
-├── finance-tracker-backend/             # Node.js + Express API
+├── finance-tracker-backend/             # Node.js + Express 5 API
+│   ├── server.js, app.js                # Entry point / Express app (routes on /api/v1 and /api)
+│   ├── .env.example                     # Every supported environment variable
 │   ├── config/
+│   │   ├── env.js                       # Env loading & checks
 │   │   └── passport.js                  # Google OAuth 2.0 strategy
+│   ├── services/                        # Ledger, sessions, FX, budgets, challenges, splits, notify
+│   ├── tests/                           # API integration + unit + SMS parser tests
 │   ├── cron/
 │   │   ├── recurringJob.js              # Auto-creates recurring transactions
 │   │   ├── streakJob.js                 # Daily streak updater
@@ -402,7 +435,9 @@ Clario/
 │   │   ├── JournalEntry.js              # Daily journal schema
 │   │   ├── MoodLog.js                   # Mood tracking schema
 │   │   ├── Streak.js                    # Streak tracking schema
-│   │   └── Notification.js              # In-app notification schema
+│   │   ├── Notification.js              # In-app notification schema
+│   │   └── Session.js, Transfer.js, SplitGroup.js, SplitExpense.js,
+│   │       Challenge.js, FxRate.js, PushToken.js, OAuthCode.js
 │   ├── routes/
 │   │   ├── auth.js                      # Login, register, OAuth, password reset
 │   │   ├── transactions.js              # CRUD + search + bulk operations
@@ -419,16 +454,26 @@ Clario/
 │   │   ├── notifications.js             # Notification CRUD
 │   │   ├── categories.js                # Custom category CRUD
 │   │   ├── budgets.js, goals.js         # Budget & goals CRUD
-│   │   ├── wallets.js, subscriptions.js # Wallet & subscription CRUD
-│   │   └── users.js                     # Profile management
+│   │   ├── wallets.js, subscriptions.js # Accounts/transfers & subscription CRUD
+│   │   ├── challenges.js, splits.js     # Challenges & split-expense groups
+│   │   ├── meta.js                      # One-call overview, currencies, FX
+│   │   └── users.js                     # Profile, preferences, push token, export, deletion
 │   └── utils/
 │       ├── categorizer.js               # Merchant → category rule engine
+│       ├── mira/                        # "Mira" — local natural-language assistant
 │       ├── chatEngine.js                # Local AI conversational engine
 │       ├── personalityEngine.js         # Spending personality + predictions
+│       ├── smsParser.js                 # Bank / UPI SMS parser
 │       ├── fraudDetector.js             # Anomaly / suspicious transaction flags
-│       └── mailer.js                    # Nodemailer SMTP wrapper
+│       └── mailer.js                    # Brevo / SMTP mail wrapper
 │
-├── sms-tracker-android/                 # Native Android companion app (Kotlin)
+├── mobile/                              # Expo + React Native app (Android & iOS)
+│   ├── app.json, eas.json               # App config (live API URL) & EAS build profiles
+│   ├── src/app/                         # Expo Router screens (tabs, splits, auth, settings…)
+│   ├── src/lib/                         # API client, auth, offline outbox, push, i18n
+│   └── modules/clario-sms/              # Native Android SMS module
+│
+├── sms-tracker-android/                 # Standalone Kotlin SMS → webhook forwarder
 │   └── app/src/main/java/
 │       └── com/financetracker/smsforwarder/
 │           ├── MainActivity.kt          # App UI & webhook URL input
@@ -437,6 +482,10 @@ Clario/
 │           ├── BootReceiver.kt          # Auto-starts service on device reboot
 │           └── TrackerForegroundService.kt # Persistent background service
 │
+├── legacy/                              # The pre-v3 web app, API and forwarder, unchanged
+├── docs/                                # CLARIO-V3.md, SECURITY.md, redesign captures
+├── .github/workflows/clario.yml         # CI: API tests, web build, mobile export
+├── docker-compose.yml                   # Mongo + API + web on one machine
 ├── render.yaml                          # Render deployment blueprint
 └── README.md
 ```
@@ -445,24 +494,48 @@ Clario/
 
 ## 📡 API Reference
 
-All protected routes require `Authorization: Bearer <token>` header.
+Every route is mounted under **`/api/v1`** (canonical, used by the mobile app) and also under **`/api`** (used by the web build) — the tables below use `/api`. Protected routes require an `Authorization: Bearer <accessToken>` header. `GET /api/v1/health` is a public health check.
 
 ### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/auth/register` | Create new account |
+| `POST` | `/api/auth/register` | Create new account → `{ user, accessToken, refreshToken, sessionId }` |
 | `POST` | `/api/auth/login` | Login with email + password |
+| `POST` | `/api/auth/refresh` | Rotate the refresh token (a replayed token revokes the session) |
+| `POST` | `/api/auth/logout` · `/api/auth/logout-all` | Sign out this session / everywhere |
+| `GET` · `DELETE` | `/api/auth/sessions` · `/api/auth/sessions/:id` | List devices / sign one out |
+| `GET` | `/api/auth/me` | Current user |
 | `GET` | `/api/auth/google` | Initiate Google OAuth |
+| `POST` | `/api/auth/oauth/exchange` | Exchange the one-time Google code for tokens |
 | `POST` | `/api/auth/forgot-password` | Send password reset email |
-| `POST` | `/api/auth/reset-password/:token` | Reset password with token |
+| `POST` | `/api/auth/reset-password` | Reset password (`token`, `email`, `password` in the body) |
 
 ### Transactions
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/transactions` | List transactions (paginated, filterable) |
-| `POST` | `/api/transactions` | Create transaction |
+| `GET` | `/api/transactions/summary` | Totals summary |
+| `POST` | `/api/transactions` | Create transaction (optional `walletId`, `currency`, `clientId`) |
 | `PATCH` | `/api/transactions/:id` | Update transaction |
 | `DELETE` | `/api/transactions/:id` | Delete transaction |
+| `POST` | `/api/transactions/bulk-delete` | Delete several transactions |
+| `GET` | `/api/transactions/export.csv` | CSV export |
+
+### Accounts, Splits, Challenges & Overview
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET/POST/PATCH/DELETE` | `/api/wallets` | Accounts CRUD |
+| `POST` · `GET` | `/api/wallets/transfer` · `/api/wallets/transfers` | Move money between accounts / list transfers |
+| `GET/POST` | `/api/splits/groups` | List / create split groups (`/groups/join` with an invite code) |
+| `GET/PATCH` | `/api/splits/groups/:id` | Group details & balances |
+| `POST` | `/api/splits/groups/:id/{members,expenses,settle,leave}` | Manage a group |
+| `GET` | `/api/challenges` · `/api/challenges/catalogue` | Your challenges / available ones |
+| `POST` | `/api/challenges/join` · `/api/challenges/:id/abandon` | Join or abandon a challenge |
+| `GET` | `/api/meta/overview?month=YYYY-MM` | One-call dashboard: totals, categories, daily series, budgets, bills, net worth, health score |
+| `GET` | `/api/meta/currencies` · `/api/meta/fx?from=&to=&amount=` | Supported currencies / conversion |
+| `GET/PATCH` | `/api/users/preferences` | Currency, language, timezone, notification switches |
+| `GET` | `/api/users/export` | Full JSON data export |
+| `POST/DELETE` | `/api/users/push-token` | Register / remove a phone push token |
 
 ### AI & Insights
 | Method | Endpoint | Description |
@@ -481,6 +554,7 @@ All protected routes require `Authorization: Bearer <token>` header.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/sms/webhook/:token` | Public SMS webhook (no JWT, token-auth) |
+| `POST` | `/api/sms/import` | Import SMS from the signed-in mobile app |
 | `GET` | `/api/sms/setup` | Get / auto-generate webhook URL |
 | `POST` | `/api/sms/token/regenerate` | Rotate webhook token |
 | `GET` | `/api/sms/history` | Last 30 SMS-imported transactions |
@@ -498,26 +572,35 @@ All protected routes require `Authorization: Bearer <token>` header.
 ### Other Modules
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET/POST/DELETE` | `/api/investments` | Investment portfolio CRUD |
+| `GET/POST/PATCH/DELETE` | `/api/investments` | Investment portfolio CRUD |
 | `GET/POST/DELETE` | `/api/journal` | Financial journal entries |
 | `GET/POST` | `/api/mood` | Mood log CRUD |
 | `GET` | `/api/mood/correlation` | Mood vs. spending correlation |
 | `GET` | `/api/wrapped` | Monthly Finance Wrapped |
 | `GET` | `/api/streaks` | Current streak data |
-| `GET/POST/DELETE` | `/api/notifications` | In-app notifications |
-| `GET/POST/DELETE` | `/api/categories` | Custom category management |
-| `GET/POST/DELETE` | `/api/budgets` | Budget CRUD |
-| `GET/POST/DELETE` | `/api/goals` | Savings goal CRUD |
-| `GET/POST/DELETE` | `/api/wallets` | Multi-wallet CRUD |
-| `GET/POST/DELETE` | `/api/subscriptions` | Subscription CRUD |
+| `GET/PATCH/POST/DELETE` | `/api/notifications` | In-app notifications (`PATCH /:id/read`, `POST /mark-all-read`) |
+| `GET/POST/PATCH/DELETE` | `/api/categories` | Custom category management |
+| `GET` · `POST /add` · `PATCH/DELETE /:id` | `/api/budgets` | Budget CRUD (`GET /api/budgets/status` for this month's status) |
+| `GET` · `POST /add` · `POST /update/:id` · `DELETE /:id` | `/api/goals` | Savings goal CRUD |
+| `GET/POST/PATCH/DELETE` | `/api/subscriptions` | Subscription CRUD |
 
 ---
 
-## 📱 Android SMS Companion App
+## 📱 Mobile App & SMS Auto-Import
 
-The `sms-tracker-android/` folder contains a **native Android app** (written in Kotlin) that enables true zero-effort transaction tracking.
+### The Clario app (`mobile/`)
 
-### How It Works
+An Expo / React Native app for Android and iOS: Home, Transactions (search + infinite scroll), Ask Mira, Plan (budgets + goals), Accounts & transfers, Split, Challenges, Subscriptions, Notifications and Settings. It keeps the last loaded data on the phone, queues new entries while offline (with an idempotency key) and syncs them later, receives push notifications through Expo, and supports English, हिन्दी, Español, Français, Deutsch and Português for navigation and the newer screens.
+
+On Android, a native module (`mobile/modules/clario-sms/`) reads incoming bank SMS and sends them to `POST /api/v1/sms/import`. On iPhone, Apple blocks SMS access for all apps, so a one-time Shortcuts automation forwards bank messages instead.
+
+Builds go through **EAS**: `eas init` → set the API URL in `eas.json` → `eas build -p android --profile production` (or `-p ios`) → `eas submit`.
+
+### Standalone Kotlin forwarder (`sms-tracker-android/`)
+
+The original **native Android app** (Kotlin) still works for zero-effort tracking via the webhook.
+
+#### How It Works
 
 ```
 Bank SMS arrives → SmsReceiver (BroadcastReceiver)
@@ -530,7 +613,7 @@ Bank SMS arrives → SmsReceiver (BroadcastReceiver)
                Appears on your dashboard within seconds
 ```
 
-### Key Components
+#### Key Components
 
 | File | Role |
 |------|------|
@@ -542,7 +625,19 @@ Bank SMS arrives → SmsReceiver (BroadcastReceiver)
 
 ### Supported Banks & Payment Apps
 
-HDFC · SBI · ICICI · Axis · Kotak · PNB · Bank of India · Canara Bank · Union Bank · IDBI · Yes Bank · Paytm · PhonePe · Google Pay · Amazon Pay · Airtel Payments Bank · Jio Payments Bank · Baroda Bank · Central Bank · and more via pattern matching.
+HDFC · SBI · ICICI · Axis · Kotak · PNB · Bank of India · Bank of Baroda · Canara Bank · Union Bank · IDBI · Yes Bank · Paytm · PhonePe · Google Pay · Amazon Pay · Airtel Payments Bank · Jio Payments Bank · and more via pattern matching.
+
+---
+
+## 🧪 Testing
+
+```bash
+cd finance-tracker-backend
+npm test          # API integration tests (throwaway MongoDB) + unit tests + Mira + categorizer suites
+npm run test:api  # API/unit tests only
+```
+
+The API tests use `mongodb-memory-server`, which downloads a MongoDB binary on first run (on Windows an installed `mongod` is reused automatically). CI (`.github/workflows/clario.yml`) runs on Node 22 and also checks the web app (`node scripts/codemod-currency.cjs --check` and `npm run build` in `finance-tracker/`) and the mobile app (`npx expo-doctor` and `npx expo export` for Android, iOS and web in `mobile/`).
 
 ---
 
@@ -550,31 +645,47 @@ HDFC · SBI · ICICI · Axis · Kotak · PNB · Bank of India · Canara Bank · 
 
 | Service | Platform | Details |
 |---------|----------|---------|
-| Frontend | **Vercel** | Auto-deploys on every `git push` to `main` |
-| Backend | **Railway** | Always-on Node.js server, no cold starts |
-| Database | **MongoDB Atlas** | M0 free tier cluster |
+| Web app | **Vercel** (or Render static / nginx) | `finance-tracker/`; `finance-tracker/Dockerfile` ships an nginx config with SPA fallback |
+| API | **Render** (or any long-running / Docker host) | `render.yaml` blueprint, or `finance-tracker-backend/Dockerfile`. Scheduled jobs run in-process, so use a long-running host and set `RUN_CRON=false` on all but one instance. `finance-tracker-backend/vercel.json` still works for the API, but cron jobs won't run there |
+| Database | **MongoDB Atlas** | Any tier; indexes are created on boot |
+| Android & iOS | **EAS Build** | See [Mobile App](#-mobile-app--sms-auto-import). SMS import needs a real Android build, and Google Play requires the SMS-permission declaration form before release |
 
 ### Environment Variables
 
-**Backend (Railway / any Node host):**
+**Backend** (full list with defaults in `finance-tracker-backend/.env.example`):
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MONGODB_URI` | ✅ | MongoDB Atlas connection string |
-| `JWT_SECRET` | ✅ | Long random string for signing JWTs |
-| `FRONTEND_URL` | ✅ | Your Vercel frontend URL |
-| `CORS_ORIGIN` | ✅ | Your Vercel frontend URL |
-| `BACKEND_URL` | ✅ | Your Railway backend URL (used in SMS webhook URL) |
-| `GOOGLE_CLIENT_ID` | ⬜ | Google Cloud Console OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | ⬜ | Google Cloud Console OAuth client secret |
-| `EMAIL_USER` | ⬜ | Gmail address for password reset emails |
-| `EMAIL_PASS` | ⬜ | Gmail App Password |
+| `MONGODB_URI` | ✅ | MongoDB connection string |
+| `JWT_SECRET` | ✅ | Long random string for signing tokens (32+ characters in production) |
+| `FRONTEND_URL` | ✅ | Public web-app URL (always allowed by CORS) |
+| `BACKEND_URL` | ✅ | Public API URL — baked into SMS webhook URLs, so it must be reachable by phones |
+| `PORT`, `NODE_ENV` | ⬜ | Server port (default 5000) and environment |
+| `CORS_ORIGIN` | ⬜ | Extra allowed browser origins, comma-separated |
+| `MOBILE_SCHEME` | ⬜ | Mobile deep-link scheme for Google sign-in (default `clario`) |
+| `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_DAYS` | ⬜ | Session lifetimes |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ⬜ | Google sign-in |
+| `BREVO_API_KEY` | ⬜ | Password-reset email via Brevo's HTTP API |
+| `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_HOST`, `EMAIL_PORT` | ⬜ | SMTP alternative (`EMAIL_USER` is also the Brevo "from" address) |
+| `FX_API_URL`, `FX_DISABLED` | ⬜ | Exchange-rate provider, or use the built-in table |
+| `PUSH_DISABLED`, `EXPO_PUSH_URL` | ⬜ | Expo push notifications |
+| `RUN_CRON` | ⬜ | Run scheduled jobs on this instance |
+| `LOG_LEVEL` | ⬜ | Log verbosity |
 
-**Frontend (Vercel):**
+An email transport (Brevo or SMTP) is needed for password reset in production.
+
+**Web app:**
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `VITE_API_URL` | ✅ | Your Railway backend URL + `/api` |
+| `VITE_API_URL` | ✅ in production | API URL ending in `/api` (defaults to `http://localhost:5000/api`) |
+
+**Mobile app:**
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `EXPO_PUBLIC_API_URL` | ⬜ | Override the API URL from `app.json` (e.g. `http://10.0.2.2:5000/api/v1`) |
+| `EXPO_PUBLIC_WEB_URL` | ⬜ | Override the web-app URL used in Settings |
 
 ### 🔑 Google OAuth Setup
 
@@ -584,9 +695,11 @@ HDFC · SBI · ICICI · Axis · Kotak · PNB · Bank of India · Canara Bank · 
 4. Create an **OAuth 2.0 Client ID** (Web application)
 5. Add Authorized redirect URI:
    ```
-   https://your-backend.railway.app/api/auth/google/callback
+   https://<your-api-host>/api/auth/google/callback
    ```
 6. Copy `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into your backend `.env`
+
+The mobile app returns from Google sign-in through the `clario://auth/callback` deep link.
 
 ---
 
@@ -594,14 +707,17 @@ HDFC · SBI · ICICI · Axis · Kotak · PNB · Bank of India · Canara Bank · 
 
 | Concern | Implementation |
 |---------|---------------|
-| Password storage | `bcrypt` with salt rounds |
-| API authentication | Signed JWT with configurable expiry |
-| Google OAuth | Passport.js `passport-google-oauth20` strategy |
+| Password storage | `bcryptjs` with salt rounds |
+| API authentication | Short-lived signed JWT access token + rotating refresh token per session; replay revokes the session |
+| Google OAuth | Passport.js `passport-google-oauth20` strategy, then a one-time code (SHA-256 hashed, 60-second expiry) exchanged for tokens |
 | Password reset | SHA-256 hashed token + 1-hour TTL in DB |
 | SMS webhook | Per-user cryptographic random token (48 hex chars); rotatable |
-| API security headers | `helmet` (XSS, CSRF, clickjacking, HSTS, etc.) |
-| Rate limiting | `express-rate-limit` on auth routes |
+| Input handling | Zod request validation, request-body sanitising |
+| API security headers | `helmet` |
+| Rate limiting | `express-rate-limit` on auth routes, the SMS webhook and the whole API |
 | Secrets | `.env` file — never committed to Git (excluded via `.gitignore`) |
+
+More detail: [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ---
 
@@ -670,7 +786,7 @@ used with discipline:
 
 ### 3 · Before → After
 
-> Old build ("Money Tracker") is still live: **https://personal-finance-tracker-jet-delta.vercel.app**
+> Live app: **https://personal-finance-tracker-jet-delta.vercel.app** (now serves Clario; the "before" screenshots below are of the old "Money Tracker" build).
 > Captures live in [`docs/redesign/`](docs/redesign).
 
 #### The new landing page
@@ -844,6 +960,17 @@ Everything respects `prefers-reduced-motion`, `prefers-reduced-transparency` and
 
 ---
 
+## ⚠️ Known Limitations
+
+- **SMS import on iPhone** relies on a Shortcuts automation — iOS doesn't let any app read SMS.
+- **Expo Go can't do SMS import** — it needs a real Android build with the native module.
+- **Scheduled jobs run in-process** (recurring transactions, streaks, alerts), so serverless hosts such as Vercel won't run them; run one long-running instance with `RUN_CRON=true`.
+- **Languages** — the six supported languages cover navigation and the newer screens; other text falls back to English.
+- **`render.yaml` is behind `.env.example`** — it still sets `JWT_EXPIRES_IN` (the API now uses `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_DAYS`) and doesn't list the newer optional variables such as `BREVO_API_KEY` or `RUN_CRON`.
+- **`docs/CLARIO-V3.md` uses short folder names** (`web/`, `server/`) in a few commands; in this repo they are `finance-tracker/` and `finance-tracker-backend/`.
+
+---
+
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are always welcome!
@@ -869,7 +996,7 @@ Please follow the [Conventional Commits](https://www.conventionalcommits.org/) f
 
 ## 📄 License
 
-Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
+No license file has been added to this repository yet, so default copyright applies — please ask the author before reusing the code.
 
 ---
 
@@ -880,8 +1007,9 @@ Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
 | **Product · Backend · API · Database · Auth · SMS pipeline · Deployment** | **[Kadiam Yeshwanth](https://github.com/kadiamyeshwanth)** — built the entire full‑stack platform and shipped it |
 | **UI/UX · Front‑end · Brand ("Clario") · Design system · Motion** | **[Abhinay](https://github.com/Abrockyt)** — the redesign documented earlier in this README ("🎨 The Clario Redesign"); UI‑only, backend untouched |
 
-> The backend in this fork is intentionally **identical** to the deployed version —
-> the redesign changed only what you see, never how it works.
+> The redesign itself changed only what you see, never how it works. The API,
+> mobile app and feature changes since then are part of **Clario v3**
+> ([`docs/CLARIO-V3.md`](docs/CLARIO-V3.md)).
 
 ---
 
